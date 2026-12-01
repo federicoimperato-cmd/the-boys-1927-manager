@@ -1,4 +1,4 @@
-import {displayValue} from './model.js';
+import {displayValue} from './model.js?v=28';
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const button=(label,act,id='',cls='')=>`<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}">${esc(label)}</button>`;
 export const empty=t=>`<div class="empty">${esc(t)}</div>`;
