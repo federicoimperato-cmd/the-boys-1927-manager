@@ -1,6 +1,6 @@
 import {firebaseConfig} from '../config.js';
 import {DEFAULT_FIELDS,uid,today} from './model.js?v=28';
-export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals'];
+export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads'];
 const DEMO_KEY='the-boys-1927-demo-v1';
 export function demoStore(){
  let data;try{data=JSON.parse(localStorage.getItem(DEMO_KEY))}catch{};
@@ -33,7 +33,7 @@ export async function cloudStore(){
    }
   },
   profileWatch:(id,fn,err)=>c.onSnapshot(ref('users',id),s=>fn(s.exists()?{id:s.id,...s.data()}:null),err),
-  listen(names,fn,err){let data=Object.fromEntries(COLLECTIONS.map(k=>[k,[]]));let loaded=new Set();let off=names.map(name=>c.onSnapshot(c.collection(db,name),s=>{data[name]=s.docs.map(d=>({id:d.id,...d.data()}));loaded.add(name);if(loaded.size===names.length)fn(structuredClone(data));},err));return()=>off.forEach(f=>f());},
+  listen(names,fn,err,readerUid=''){let data=Object.fromEntries(COLLECTIONS.map(k=>[k,[]]));let loaded=new Set();let off=names.map(name=>c.onSnapshot(name==='botReads'&&readerUid?c.query(c.collection(db,name),c.where('readerUid','==',readerUid)):c.collection(db,name),s=>{data[name]=s.docs.map(d=>({id:d.id,...d.data()}));loaded.add(name);if(loaded.size===names.length)fn(structuredClone(data));},err));return()=>off.forEach(f=>f());},
   async put(name,id,value){await c.setDoc(ref(name,id),value,{merge:true})},
   async saveDay(id,value){const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());await c.runTransaction(db,async tx=>{const snapshot=await tx.get(day);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);tx.set(day,value);tx.set(history,{date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor});});},
   async get(name,id){const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null},
