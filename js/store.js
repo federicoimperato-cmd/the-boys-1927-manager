@@ -1,6 +1,6 @@
 import {firebaseConfig} from '../config.js';
 import {DEFAULT_FIELDS,uid,today} from './model.js?v=28';
-export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads'];
+export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads','actionReviews','actionReviewReads'];
 const DEMO_KEY='the-boys-1927-demo-v1';
 export function demoStore(){
  let data;try{data=JSON.parse(localStorage.getItem(DEMO_KEY))}catch{};
