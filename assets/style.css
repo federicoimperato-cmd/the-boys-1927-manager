@@ -41,3 +41,6 @@
 
 /* V3.2.1 share */
 #rv-share-panel[hidden],#rv-share-panel button[hidden]{display:none!important}#rv-share-panel{border-color:#42654c;background:#152a24}#rv-share-panel .actions{flex-wrap:wrap}
+
+/* V3.2.2: fine tactical markings and clear tool legend */
+.review-legend .rv-legend-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-weight:650}.review-legend svg,#rv-modes svg{flex:none;display:inline-block;width:29px;height:13px}.rv-typed-tool{border-color:var(--rv-tool-color)!important;color:var(--rv-tool-color)!important}.rv-typed-tool.primary{background:#27384a!important;box-shadow:inset 0 0 0 1px var(--rv-tool-color)}.review-board [data-token] text{pointer-events:none}.review-board.editable [data-token]{cursor:grab}.review-board.editable [data-token]:active{cursor:grabbing}.review-board [data-mark]{pointer-events:stroke}
