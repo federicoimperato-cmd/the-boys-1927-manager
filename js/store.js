@@ -1,6 +1,6 @@
 import {firebaseConfig} from '../config.js';
 import {DEFAULT_FIELDS,uid,today} from './model.js?v=28';
-export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads','actionReviews','actionReviewReads'];
+export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads','actionReviews','actionReviewReads','playerReports'];
 const DEMO_KEY='the-boys-1927-demo-v1';
 export function demoStore(){
  let data;try{data=JSON.parse(localStorage.getItem(DEMO_KEY))}catch{};
@@ -13,11 +13,17 @@ export async function cloudStore(){
  const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
  const app=a.initializeApp(firebaseConfig),auth=b.getAuth(app),db=c.getFirestore(app);
  const ref=(name,id)=>c.doc(db,name,id);
+ const query=(name,filters=[])=>filters.length?c.query(c.collection(db,name),...filters.map(([k,op,v])=>c.where(k==='__name__'?c.documentId():k,op,v))):c.collection(db,name);
+ const docs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+ let change=()=>{};
  return {demo:false,
+  onChange(fn){change=fn;},
+  async fetch(name,filters=[]){return docs(await c.getDocsFromServer(query(name,filters)));},
+  watch(name,filters,fn,err){return c.onSnapshot(query(name,filters),{includeMetadataChanges:true},s=>fn(docs(s),{cache:s.metadata.fromCache,pending:s.metadata.hasPendingWrites}),err);},
   authWatch:fn=>b.onAuthStateChanged(auth,fn),login:()=>b.signInWithPopup(auth,new b.GoogleAuthProvider()),logout:()=>b.signOut(auth),
   async ensureProfile(user){
    let token;
-   try { token=await b.getIdTokenResult(user,true); }
+   try { token=await b.getIdTokenResult(user); }
    catch(e){throw new Error('Aggiornamento sessione Google: '+(e.message||String(e)));}
    const r=ref('users',user.uid);let s;
    try {s=await c.getDocFromServer(r);}
@@ -33,19 +39,19 @@ export async function cloudStore(){
    }
   },
   profileWatch:(id,fn,err)=>c.onSnapshot(ref('users',id),s=>fn(s.exists()?{id:s.id,...s.data()}:null),err),
-  listen(names,fn,err,readerUid=''){let data=Object.fromEntries(COLLECTIONS.map(k=>[k,[]]));let loaded=new Set();let off=names.map(name=>c.onSnapshot(name==='botReads'&&readerUid?c.query(c.collection(db,name),c.where('readerUid','==',readerUid)):c.collection(db,name),s=>{data[name]=s.docs.map(d=>({id:d.id,...d.data()}));loaded.add(name);if(loaded.size===names.length)fn(structuredClone(data));},err));return()=>off.forEach(f=>f());},
-  async put(name,id,value){await c.setDoc(ref(name,id),value,{merge:true})},
-  async saveDay(id,value){const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());await c.runTransaction(db,async tx=>{const snapshot=await tx.get(day);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);tx.set(day,value);tx.set(history,{date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor});});},
+
+  async put(name,id,value){const notify=change;await c.setDoc(ref(name,id),value,{merge:true});notify(name,id,value)},
+  async saveDay(id,value){const notify=change;const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());const savedHistory=await c.runTransaction(db,async tx=>{const snapshot=await tx.get(day);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);const audit={date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor};tx.set(day,value);tx.set(history,audit);return audit;});notify('dailyAvailability',id,value,true);notify('availabilityHistory',history.id,savedHistory,true);},
   async get(name,id){const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null},
   async fresh(name){const snap=await c.getDocsFromServer(c.collection(db,name));return snap.docs.map(d=>({id:d.id,...d.data()}));},
-  async replace(name,id,value){await c.setDoc(ref(name,id),value)},
-  async remove(name,id){await c.deleteDoc(ref(name,id))},
+  async replace(name,id,value){const notify=change;await c.setDoc(ref(name,id),value);notify(name,id,value,true)},
+  async remove(name,id){const notify=change;await c.deleteDoc(ref(name,id));notify(name,id,null,true)},
   async removeReview(id){
-   const reads=()=>c.getDocsFromServer(c.query(c.collection(db,'actionReviewReads'),c.where('reviewId','==',id)));
-   const first=await reads(),batch=c.writeBatch(db);batch.delete(ref('actionReviews',id));for(const d of first.docs.slice(0,450))batch.delete(d.ref);await batch.commit();
+   const notify=change;const reads=()=>c.getDocsFromServer(c.query(c.collection(db,'actionReviewReads'),c.where('reviewId','==',id)));
+   const first=await reads(),batch=c.writeBatch(db);batch.delete(ref('actionReviews',id));for(const d of first.docs.slice(0,450))batch.delete(d.ref);await batch.commit();notify('actionReviews',id,null,true);for(const d of first.docs.slice(0,450))notify('actionReviewReads',d.id,null,true);
    // Clean up any remaining receipts, including ones submitted during the initial read.
-   try{const remaining=await reads();for(let i=0;i<remaining.docs.length;i+=450){const cleanup=c.writeBatch(db);for(const d of remaining.docs.slice(i,i+450))cleanup.delete(d.ref);await cleanup.commit();}}catch(e){throw Error('Analisi eliminata; non è stato possibile rimuovere tutte le conferme residue: '+(e.message||String(e)));}
+   try{const remaining=await reads();for(let i=0;i<remaining.docs.length;i+=450){const cleanup=c.writeBatch(db);for(const d of remaining.docs.slice(i,i+450))cleanup.delete(d.ref);await cleanup.commit();for(const d of remaining.docs.slice(i,i+450))notify('actionReviewReads',d.id,null,true);}}catch(e){throw Error('Analisi eliminata; non è stato possibile rimuovere tutte le conferme residue: '+(e.message||String(e)));}
   },
-  async batch(ops){const batch=c.writeBatch(db);for(const {c:name,id,value} of ops)batch.set(ref(name,id),value,{merge:true});await batch.commit()}
+  async batch(ops){const notify=change;const batch=c.writeBatch(db);for(const {c:name,id,value} of ops)batch.set(ref(name,id),value,{merge:true});await batch.commit();for(const {c:name,id,value} of ops)notify(name,id,value)}
  };
 }
