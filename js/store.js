@@ -15,11 +15,16 @@ export async function cloudStore(){
  const ref=(name,id)=>c.doc(db,name,id);
  const query=(name,filters=[])=>filters.length?c.query(c.collection(db,name),...filters.map(([k,op,v])=>c.where(k==='__name__'?c.documentId():k,op,v))):c.collection(db,name);
  const docs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
- let change=()=>{};
+ let change=()=>{},scope='accesso';
+ const counters=new Map();
+ function metric(name,kind,n=0,origin=scope){const key=JSON.stringify([origin,name]);const row=counters.get(key)||{section:origin,collection:name,queries:0,subscriptions:0,documents:0,errors:0};if(kind==='query')row.queries++;if(kind==='watch')row.subscriptions++;if(kind==='error')row.errors++;row.documents+=n;counters.set(key,row);}
+ async function measured(name,fn){const origin=scope;metric(name,'query',0,origin);try{const rows=await fn();metric(name,'result',Array.isArray(rows)?rows.length:rows?1:0,origin);return rows}catch(e){metric(name,'error',0,origin);throw e}}
+ function watched(name,q,fn,err){const origin=scope;metric(name,'watch',0,origin);let previous=null;return c.onSnapshot(q,{includeMetadataChanges:true},s=>{const rows=docs(s),meta={cache:s.metadata.fromCache,pending:s.metadata.hasPendingWrites};if(!meta.cache&&!meta.pending){const next=new Map(rows.map(r=>[r.id,JSON.stringify(r)]));let n=0;for(const [id,value] of next)if(previous?.get(id)!==value)n++;if(previous)for(const id of previous.keys())if(!next.has(id))n++;metric(name,'result',n,origin);previous=next;}fn(rows,meta);},e=>{metric(name,'error',0,origin);err?.(e)});}
+
  return {demo:false,
-  onChange(fn){change=fn;},
-  async fetch(name,filters=[]){return docs(await c.getDocsFromServer(query(name,filters)));},
-  watch(name,filters,fn,err){return c.onSnapshot(query(name,filters),{includeMetadataChanges:true},s=>fn(docs(s),{cache:s.metadata.fromCache,pending:s.metadata.hasPendingWrites}),err);},
+  onChange(fn){change=fn;},setScope(v){scope=v;},metrics(){return [...counters.values()].map(x=>({...x}));},resetMetrics(){counters.clear();},
+  async fetch(name,filters=[]){return measured(name,async()=>docs(await c.getDocsFromServer(query(name,filters))));},
+  watch(name,filters,fn,err){return watched(name,query(name,filters),fn,err);},
   authWatch:fn=>b.onAuthStateChanged(auth,fn),login:()=>b.signInWithPopup(auth,new b.GoogleAuthProvider()),logout:()=>b.signOut(auth),
   async ensureProfile(user){
    let token;
@@ -41,9 +46,9 @@ export async function cloudStore(){
   profileWatch:(id,fn,err)=>c.onSnapshot(ref('users',id),s=>fn(s.exists()?{id:s.id,...s.data()}:null),err),
 
   async put(name,id,value){const notify=change;await c.setDoc(ref(name,id),value,{merge:true});notify(name,id,value)},
-  async saveDay(id,value){const notify=change;const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());const savedHistory=await c.runTransaction(db,async tx=>{const snapshot=await tx.get(day);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);const audit={date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor};tx.set(day,value);tx.set(history,audit);return audit;});notify('dailyAvailability',id,value,true);notify('availabilityHistory',history.id,savedHistory,true);},
-  async get(name,id){const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null},
-  async fresh(name){const snap=await c.getDocsFromServer(c.collection(db,name));return snap.docs.map(d=>({id:d.id,...d.data()}));},
+  async saveDay(id,value){const notify=change;const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());const savedHistory=await c.runTransaction(db,async tx=>{metric('dailyAvailability','query');const snapshot=await tx.get(day);metric('dailyAvailability','result',snapshot.exists()?1:0);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);const audit={date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor};tx.set(day,value);tx.set(history,audit);return audit;});notify('dailyAvailability',id,value,true);notify('availabilityHistory',history.id,savedHistory,true);},
+  async get(name,id){return measured(name,async()=>{const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null})},
+  async fresh(name){return measured(name,async()=>docs(await c.getDocsFromServer(c.collection(db,name))));},
   async replace(name,id,value){const notify=change;await c.setDoc(ref(name,id),value);notify(name,id,value,true)},
   async remove(name,id){const notify=change;await c.deleteDoc(ref(name,id));notify(name,id,null,true)},
   async removeReview(id){
