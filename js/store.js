@@ -1,3 +1,4 @@
+import {PACKS,dirtyMeta,validMeta,createCompactRecords} from './compact325.js?v=325';
 import {firebaseConfig} from '../config.js';
 import {DEFAULT_FIELDS,uid,today} from './model.js?v=28';
 export const COLLECTIONS=['players','fields','matches','records','formations','availability','dailyAvailability','availabilityHistory','staffNotes','users','profiles','proFeedback','objectives','mvpVotes','selfVotes','highlights','privatePlayers','privateRecords','privateFields','privacyConfig','earnedAwards','awardDefinitions','clubSchemes','clubPolls','clubResponses','personalGoals','botBriefs','botReads','actionReviews','actionReviewReads','playerReports'];
@@ -5,7 +6,7 @@ const DEMO_KEY='the-boys-1927-demo-v1';
 export function demoStore(){
  let data;try{data=JSON.parse(localStorage.getItem(DEMO_KEY))}catch{};
  if(!data){data=Object.fromEntries(COLLECTIONS.map(k=>[k,[]]));data.fields=DEFAULT_FIELDS.map(([name,type,scope,aggregation,options],order)=>({id:'demo'+order,name,type,scope,aggregation,options:options||[],order,archived:false}));data.players=[{id:'p1',name:'Giocatore esempio A',number:9,roles:{ATT:'natural',COC:'adapted'},values:{demo8:182,demo9:76},notes:'Esempio: attacca la profondità.',active:true},{id:'p2',name:'Giocatore esempio B',number:8,roles:{CC:'natural',CDC:'natural',COC:'adapted'},values:{},notes:'Esempio: supporto alla costruzione.',active:true}];data.matches=[{id:'m1',opponent:'Avversario esempio',date:today(),time:'22:00',competition:'Amichevole',status:'planned',gf:null,ga:null,notes:''}];data.users=[{id:'demo',name:'Amministratore demo',email:'demo@example.invalid',role:'admin',playerId:'p1'}];}
- for(const k of COLLECTIONS)data[k]??=[];let listeners=[];const emit=()=>{try{localStorage.setItem(DEMO_KEY,JSON.stringify(data))}catch{};listeners.forEach(f=>f(structuredClone(data)));};return {demo:true,listen:fn=>{listeners.push(fn);fn(structuredClone(data));return()=>listeners=listeners.filter(x=>x!==fn)},async put(c,id,value){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={...data[c][i],...value,id};emit()},async saveDay(id,value){const previous=data.dailyAvailability.find(x=>x.id===id);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;await this.batch([{c:'dailyAvailability',id,value},{c:'availabilityHistory',id:uid(),value:{date:value.date,playerId:value.playerId,previous:pick(previous),current:pick(value),updatedAt:value.updatedAt,actor:value.actor}}]);},async get(c,id){return structuredClone(data[c].find(x=>x.id===id)||null)},async fresh(c){return structuredClone(data[c])},async replace(c,id,value){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={id,...value};emit()},async remove(c,id){data[c]=data[c].filter(x=>x.id!==id);emit()},async removeReview(id){data.actionReviews=data.actionReviews.filter(x=>x.id!==id);data.actionReviewReads=data.actionReviewReads.filter(x=>x.reviewId!==id);emit()},async batch(ops){for(const {c,id,value} of ops){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={...data[c][i],...value,id}}emit()},reset(){localStorage.removeItem(DEMO_KEY);location.reload()}};
+ for(const k of COLLECTIONS)data[k]??=[];let listeners=[];const emit=()=>{try{localStorage.setItem(DEMO_KEY,JSON.stringify(data))}catch{};listeners.forEach(f=>f(structuredClone(data)));};return {demo:true,listen:fn=>{listeners.push(fn);fn(structuredClone(data));return()=>listeners=listeners.filter(x=>x!==fn)},async put(c,id,value){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={...data[c][i],...value,id};emit()},async saveDay(id,value){const previous=data.dailyAvailability.find(x=>x.id===id);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;await this.batch([{c:'dailyAvailability',id,value},{c:'availabilityHistory',id:uid(),value:{date:value.date,playerId:value.playerId,previous:pick(previous),current:pick(value),updatedAt:value.updatedAt,actor:value.actor}}]);},async get(c,id){return structuredClone(data[c].find(x=>x.id===id)||null)},async fresh(c){return structuredClone(data[c])},async replace(c,id,value){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={id,...value};emit()},async remove(c,id){data[c]=data[c].filter(x=>x.id!==id);emit()},async removeScheme(id){data.clubSchemes=data.clubSchemes.filter(x=>x.id!==id);data.clubResponses=data.clubResponses.filter(x=>x.kind!=='study'||x.itemId!==id);emit()},async removeReview(id){data.actionReviews=data.actionReviews.filter(x=>x.id!==id);data.actionReviewReads=data.actionReviewReads.filter(x=>x.reviewId!==id);emit()},async batch(ops){for(const {c,id,value} of ops){const i=data[c].findIndex(x=>x.id===id);if(i<0)data[c].push({id,...value});else data[c][i]={...data[c][i],...value,id}}emit()},reset(){localStorage.removeItem(DEMO_KEY);location.reload()}};
 }
 export const configured=()=>Boolean(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseConfig.appId&&firebaseConfig.authDomain);
 export async function cloudStore(){
@@ -21,9 +22,21 @@ export async function cloudStore(){
  async function measured(name,fn){const origin=scope;metric(name,'query',0,origin);try{const rows=await fn();metric(name,'result',Array.isArray(rows)?rows.length:rows?1:0,origin);return rows}catch(e){metric(name,'error',0,origin);throw e}}
  function watched(name,q,fn,err){const origin=scope;metric(name,'watch',0,origin);let previous=null;return c.onSnapshot(q,{includeMetadataChanges:true},s=>{const rows=docs(s),meta={cache:s.metadata.fromCache,pending:s.metadata.hasPendingWrites};if(!meta.cache&&!meta.pending){const next=new Map(rows.map(r=>[r.id,JSON.stringify(r)]));let n=0;for(const [id,value] of next)if(previous?.get(id)!==value)n++;if(previous)for(const id of previous.keys())if(!next.has(id))n++;metric(name,'result',n,origin);previous=next;}fn(rows,meta);},e=>{metric(name,'error',0,origin);err?.(e)});}
 
+ const raw=(name,filters=[])=>measured(name,async()=>docs(await c.getDocsFromServer(query(name,filters))));
+ const read=(name,id)=>measured(name,async()=>{const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null});
+ const compact=createCompactRecords({raw,read,uid,warn:(name,e)=>console.warn('Copia compatta '+name+':',e.code||e.message),publish:async(name,previous,next,parts,stillCurrent)=>{
+  return c.runTransaction(db,async tx=>{if(!stillCurrent())throw Error('Sessione cambiata');const snap=await tx.get(ref(name,'meta'));metric(name,'query');metric(name,'result',snap.exists()?1:0);const now=snap.exists()?snap.data():null;
+   if((now?.revision||null)!==(previous?.revision||null))return false;
+   if(validMeta(now)&&now.generation!==previous?.generation)return false;
+   if(!stillCurrent())throw Error('Sessione cambiata');for(const part of parts)tx.set(ref(name,'chunk-'+part.index),part);tx.set(ref(name,'meta'),next);return true;
+  });
+ }});
+ function affected(ops){const names=new Set();for(const op of ops){if(PACKS[op.c])names.add(op.c);if(op.c==='privacyConfig')names.add('records');}return [...names];}
+ async function commit(ops){const names=affected(ops),batch=c.writeBatch(db);for(const {c:name,id,value,replace=false,remove=false} of ops){if(remove)batch.delete(ref(name,id));else if(replace)batch.set(ref(name,id),value);else batch.set(ref(name,id),value,{merge:true});}for(const name of names)batch.set(ref(PACKS[name],'meta'),dirtyMeta(uid()));await batch.commit();for(const name of names)compact.invalidate(name);}
  return {demo:false,
-  onChange(fn){change=fn;},setScope(v){scope=v;},metrics(){return [...counters.values()].map(x=>({...x}));},resetMetrics(){counters.clear();},
-  async fetch(name,filters=[]){return measured(name,async()=>docs(await c.getDocsFromServer(query(name,filters))));},
+  onChange(fn){change=fn;},setScope(v){scope=v;},metrics(){return [...counters.values()].map(x=>({...x}));},resetMetrics(){counters.clear();compact.configure(false);},configureCompact(v){compact.configure(v);},compactStatus(){return compact.status();},async resetCompact(){const batch=c.writeBatch(db);for(const n of Object.keys(PACKS))batch.set(ref(PACKS[n],'meta'),dirtyMeta(uid()));await batch.commit();for(const n of Object.keys(PACKS))compact.invalidate(n);},
+  async fetch(name,filters=[]){return raw(name,filters);},
+  async fetchCompact(name,filters=[]){return !filters.length&&PACKS[name]?compact.fetch(name):raw(name,filters);},
   watch(name,filters,fn,err){return watched(name,query(name,filters),fn,err);},
   authWatch:fn=>b.onAuthStateChanged(auth,fn),login:()=>b.signInWithPopup(auth,new b.GoogleAuthProvider()),logout:()=>b.signOut(auth),
   async ensureProfile(user){
@@ -45,18 +58,26 @@ export async function cloudStore(){
   },
   profileWatch:(id,fn,err)=>c.onSnapshot(ref('users',id),s=>fn(s.exists()?{id:s.id,...s.data()}:null),err),
 
-  async put(name,id,value){const notify=change;await c.setDoc(ref(name,id),value,{merge:true});notify(name,id,value)},
+  async put(name,id,value){const notify=change;const op={c:name,id,value};if(affected([op]).length)await commit([op]);else await c.setDoc(ref(name,id),value,{merge:true});notify(name,id,value)},
   async saveDay(id,value){const notify=change;const day=ref('dailyAvailability',id),history=ref('availabilityHistory',uid());const savedHistory=await c.runTransaction(db,async tx=>{metric('dailyAvailability','query');const snapshot=await tx.get(day);metric('dailyAvailability','result',snapshot.exists()?1:0);const pick=r=>r?{status:r.status,from:r.from||'',to:r.to||''}:null;const previous=pick(snapshot.exists()?snapshot.data():null),current=pick(value);const audit={date:value.date,playerId:value.playerId,previous,current,updatedAt:value.updatedAt,actor:value.actor};tx.set(day,value);tx.set(history,audit);return audit;});notify('dailyAvailability',id,value,true);notify('availabilityHistory',history.id,savedHistory,true);},
-  async get(name,id){return measured(name,async()=>{const snap=await c.getDocFromServer(ref(name,id));return snap.exists()?{id:snap.id,...snap.data()}:null})},
+  async get(name,id){return read(name,id)},
   async fresh(name){return measured(name,async()=>docs(await c.getDocsFromServer(c.collection(db,name))));},
-  async replace(name,id,value){const notify=change;await c.setDoc(ref(name,id),value);notify(name,id,value,true)},
-  async remove(name,id){const notify=change;await c.deleteDoc(ref(name,id));notify(name,id,null,true)},
+  async replace(name,id,value){const notify=change;const op={c:name,id,value,replace:true};if(affected([op]).length)await commit([op]);else await c.setDoc(ref(name,id),value);notify(name,id,value,true)},
+  async remove(name,id){const notify=change;const op={c:name,id,remove:true};if(affected([op]).length)await commit([op]);else await c.deleteDoc(ref(name,id));notify(name,id,null,true)},
+  async removeScheme(id){
+   const notify=change,filters=[['kind','==','study'],['itemId','==',id]];
+   const first=await raw('clubResponses',filters),batch=c.writeBatch(db);batch.delete(ref('clubSchemes',id));
+   // Delete the scheme and its study confirmations together; poll votes are never touched.
+   for(const r of first.slice(0,100))batch.delete(ref('clubResponses',r.id));await batch.commit();notify('clubSchemes',id,null,true);for(const r of first.slice(0,100))notify('clubResponses',r.id,null,true);
+   // A concurrent study confirmation may have arrived just before the deletion.
+   try{const remaining=await raw('clubResponses',filters);for(let i=0;i<remaining.length;i+=100){const cleanup=c.writeBatch(db);for(const r of remaining.slice(i,i+100))cleanup.delete(ref('clubResponses',r.id));await cleanup.commit();for(const r of remaining.slice(i,i+100))notify('clubResponses',r.id,null,true);}}catch(e){throw Error('Schema eliminato; alcune conferme residue potrebbero essere rimaste: '+(e.message||String(e)));}
+  },
   async removeReview(id){
    const notify=change;const reads=()=>c.getDocsFromServer(c.query(c.collection(db,'actionReviewReads'),c.where('reviewId','==',id)));
    const first=await reads(),batch=c.writeBatch(db);batch.delete(ref('actionReviews',id));for(const d of first.docs.slice(0,450))batch.delete(d.ref);await batch.commit();notify('actionReviews',id,null,true);for(const d of first.docs.slice(0,450))notify('actionReviewReads',d.id,null,true);
    // Clean up any remaining receipts, including ones submitted during the initial read.
    try{const remaining=await reads();for(let i=0;i<remaining.docs.length;i+=450){const cleanup=c.writeBatch(db);for(const d of remaining.docs.slice(i,i+450))cleanup.delete(d.ref);await cleanup.commit();for(const d of remaining.docs.slice(i,i+450))notify('actionReviewReads',d.id,null,true);}}catch(e){throw Error('Analisi eliminata; non è stato possibile rimuovere tutte le conferme residue: '+(e.message||String(e)));}
   },
-  async batch(ops){const notify=change;const batch=c.writeBatch(db);for(const {c:name,id,value} of ops)batch.set(ref(name,id),value,{merge:true});await batch.commit();for(const {c:name,id,value} of ops)notify(name,id,value)}
+  async batch(ops){const notify=change;await commit(ops);for(const {c:name,id,value} of ops)notify(name,id,value)}
  };
 }
