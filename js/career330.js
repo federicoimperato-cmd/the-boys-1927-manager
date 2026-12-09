@@ -47,7 +47,8 @@ export function createCareer(data,now=romeDate()){
   // Only 4 days are collected; never penalize today before the day closes or historical days before rollout.
   if(validDay(d)&&validDay(last)&&d<=last){for(let i=0;i<Math.min(10000,daysBetween(d,last)+1);i++){const date=shift(d,i);if(weekday(date)<1||weekday(date)>4)continue;const r=map.get(date);if(date<now||resp(r)){past.push(date);if(resp(r))yes.push(date);}}}
   const done=new Set(yes),weeks=unique(past.map(monday)),fullWeeks=weeks.filter(w=>[0,1,2,3].every(i=>done.has(shift(w,i)))).length;
-  const confirmed=unique((data.matches||[]).filter(m=>activeEvent(m)&&m.date>=first&&m.date>=start&&m.date<=end&&m.careerAttendance?.[p.id]?.status==='absent'&&m.careerAttendance[p.id].date===m.date&&!participants.get(m.id)?.has(p.id)&&!(data.records||[]).some(r=>r.matchId===m.id&&r.playerId===p.id&&playedRecord(r))).map(m=>m.date));
+  const legacy=unique((data.matches||[]).filter(m=>activeEvent(m)&&m.date>=first&&m.date>=start&&m.date<=end&&m.careerAttendance?.[p.id]?.status==='absent'&&m.careerAttendance[p.id].date===m.date&&!participants.get(m.id)?.has(p.id)&&!(data.records||[]).some(r=>r.matchId===m.id&&r.playerId===p.id&&playedRecord(r))).map(m=>m.date));
+  const confirmed=unique([...legacy.filter(date=>!map.get(date)?.careerDayStatus),...[...map.values()].filter(r=>r.careerDayStatus==='absent'&&r.date>=first&&r.date>=start&&r.date<=end).map(r=>r.date)]);
   return {expected:past.length,answered:yes.length,missing:past.length-yes.length,fullWeeks,dates:yes,absent:confirmed.length,absentDates:confirmed,weekStreak:streak(weeks,w=>[0,1,2,3].every(i=>done.has(shift(w,i))))};
  }
  function calc(p,period='',role=''){const key=JSON.stringify([p.id,period,role]);if(memo.has(key))return memo.get(key);const v=compute(p,period,role);memo.set(key,v);return v;}
