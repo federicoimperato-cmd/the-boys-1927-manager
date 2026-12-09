@@ -49,3 +49,20 @@
 @media(max-width:600px){.main:has(.home-week){padding:9px 10px 15px}.home-day{padding:8px 9px}.home-day .rsvp{min-height:40px}.home-day .rsvp span{font-size:10.5px}.home-day .rsvp b{font-size:15px}.home-heading h1{font-size:21px}.home-week>div h2{font-size:17px}.bot-bar{min-height:34px}.home-day-details{gap:8px}}
 /* V3.2.7: independent local animation editor */
 .motion-canvas{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;background:#164c35;border-radius:8px;touch-action:manipulation;cursor:crosshair}.motion-edit summary{cursor:pointer;font-weight:700}.motion-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}.motion-step button{margin-left:auto;font-size:12px;padding:5px 8px}[data-motion-content] input[type=range],#motion-editor-content input[type=range]{width:100%}#motion-editor-content [data-body][hidden]{display:none}#motion-editor-content [data-body]{display:grid;gap:10px}#motion-editor-content [data-list]{max-height:250px;overflow:auto}.motion-canvas:fullscreen{width:100%;height:100%;max-height:none;object-fit:contain}
+/* V3.3 Career Mode: details stay collapsed, no extra Home content. */
+.career-panel{border-color:rgba(218,187,120,.45)}
+.career-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:7px;margin:6px 0}
+.career-kpis>div{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;background:rgba(12,21,35,.64);color:#eaf1f8;border:1px solid rgba(151,173,196,.24);border-radius:8px;padding:7px 3px;text-align:center}
+.career-kpis small{font-size:.66rem;letter-spacing:.03em;color:#c5d0dc;line-height:1.15;overflow-wrap:anywhere}
+.career-kpis b{font-size:1.45rem;color:var(--accent,#e4c57f);line-height:1.4}
+.career-xp{color:#d8b972;white-space:nowrap;font-size:.95rem}
+.career-fold{padding:9px 0;border-bottom:1px solid rgba(132,154,177,.18)}
+.career-fold:last-child{border-bottom:0}.career-fold summary{cursor:pointer;font-weight:650}
+.career-noshow,.career-excused{display:block;font-weight:650;line-height:1.35;margin-top:3px}.career-noshow{color:#d74753}.career-excused{color:#468b68}
+.career-card .career-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.career-card .career-kpis>div{min-height:54px}.career-card .card29-name small{display:block}.career-card.compact{aspect-ratio:auto;min-height:0}.career-card .card29-foot{white-space:normal}
+@media(max-width:520px){.career-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.career-card .career-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.career-xp{font-size:.8rem}.day-person .career-noshow{font-size:.71rem}}
+/* The staff verification actions must not squeeze the player's name to zero width on phones. */
+.day-players:has([data-act="career-attendance"]){grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.day-person [data-act="career-attendance"]{font-size:11px;padding:4px 6px;max-width:112px;white-space:normal}
+.day-person:has([data-act="career-attendance"])>span:nth-child(2){min-width:80px}
+.career-noshow{color:#ff9097}.career-excused{color:#83dda4}
