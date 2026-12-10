@@ -31,9 +31,11 @@ export function createDataCache({store,collections,onChange,ttl=600000}){
  function ready(s){return entry(s).rows!==null}
  function error(s){return entry(s).error}
  function change(name,id,value,replace=false){for(const e of entries.values()){if(e.s.name!==name||e.rows===null||e.off)continue;const old=e.rows.find(r=>r.id===id);if(!old&&!replace&&e.s.filters.length){e.at=0;continue;}const row=value===null?null:{...(replace?{}:old||{}),...value,id};e.rows=e.rows.filter(r=>r.id!==id);if(row&&matches(e.s,row))e.rows.push(row);e.stamp=++sequence;e.revision++;}notify()}
+ // Apply an explicit server read to the existing cache, including live queries.
+ function confirmRow(name,row){if(!row?.id)return;for(const e of entries.values()){if(e.s.name!==name||e.rows===null)continue;e.rows=e.rows.filter(r=>r.id!==row.id);if(matches(e.s,row))e.rows.push(row);e.stamp=++sequence;e.at=Date.now();if(!e.off)e.revision++;}notify()}
  function invalidate(name){for(const e of entries.values())if(e.s.name===name&&!e.off)e.at=0;notify()}
  function resetErrors(){for(const e of entries.values())e.error=null;}
  function data(){const d=Object.fromEntries(collections.map(k=>[k,[]]));for(const name of collections){const full=entries.get(spec(name).key);const by=new Map((full?.rows||[]).map(r=>[r.id,r]));const scoped=[...entries.values()].filter(e=>e.s.name===name&&e.s.filters.length&&e.rows!==null).sort((a,b)=>Number(!!a.off)-Number(!!b.off)||a.stamp-b.stamp);for(const e of scoped){if(full?.rows!==null&&full?.rows!==undefined&&!e.off&&(full.off||full.stamp>e.stamp))continue;for(const [id,row] of by)if(matches(e.s,row))by.delete(id);for(const row of e.rows)by.set(row.id,row)}d[name]=[...by.values()]}return d}
  function stop(){stopped=true;for(const e of entries.values()){e.off?.();settle(e,Error('Sessione terminata.'));}entries.clear()}
- return {load,watch,setLive,rows,ready,error,change,invalidate,resetErrors,data,stop};
+ return {load,watch,setLive,rows,ready,error,change,confirmRow,invalidate,resetErrors,data,stop};
 }
