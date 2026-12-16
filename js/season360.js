@@ -1,0 +1,23 @@
+import {esc,button,field,input,modal,select} from './ui.js?v=28';
+import {isCleanSheet} from './club328.js?v=328';
+import {uid,today} from './model.js?v=28';
+export const SEASONS='seasons360', ARCHIVES='seasonArchives360';
+const key=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export const initialSeason=c=>({competition:c,seasonId:'legacy',label:'2026/27',start:'2026-07-01',status:'open',revision:''});
+export const belongs=(m,c,s)=>key(m.competition)===c&&(!m.kind||['match','friendly','tournament'].includes(m.kind))&&typeof m.date==='string'&&m.date>=s.start&&(!s.end||m.date<=s.end);
+export const standingFor=(d,s)=>d&&(d.seasonId||'legacy')===s.seasonId?d:null;
+export const dateValid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+export function seasonStats(data,c,s){
+ const matches=(data.matches||[]).filter(m=>belongs(m,c,s)&&m.status==='played'),real=matches.filter(m=>!m.walkover),map=new Map(real.map(m=>[m.id,m])),players=new Map((data.players||[]).map(p=>[p.id,p])),fs=(data.fields||[]).filter(f=>f.scope==='match'),g=fs.find(f=>key(f.name)==='gol')?.id,a=fs.find(f=>key(f.name)==='assist')?.id;
+ const rows=new Map(),seen=new Set();for(const r of data.records||[]){const m=map.get(r.matchId),k=r.matchId+'|'+r.playerId;if(!m||r.appeared===false||seen.has(k))continue;seen.add(k);const t=rows.get(r.playerId)||{id:r.playerId,name:players.get(r.playerId)?.name||'Giocatore storico',n:0,g:0,a:0,c:0,maxG:0,maxA:0},gg=Number(r.values?.[g])||0,aa=Number(r.values?.[a])||0;t.n++;t.g+=gg;t.a+=aa;t.c+=isCleanSheet(m)?1:0;t.maxG=Math.max(t.maxG,gg);t.maxA=Math.max(t.maxA,aa);rows.set(r.playerId,t);}
+ for(const p of players.values())if(p.active!==false&&!rows.has(p.id))rows.set(p.id,{id:p.id,name:p.name,n:0,g:0,a:0,c:0,maxG:0,maxA:0});
+ const result=real.filter(m=>m.gf!=null&&m.ga!=null&&m.gf!==''&&m.ga!==''&&Number.isFinite(+m.gf)&&Number.isFinite(+m.ga));return {rows:[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'it')),team:{n:real.length,w:result.filter(m=>+m.gf>+m.ga).length,d:result.filter(m=>+m.gf===+m.ga).length,l:result.filter(m=>+m.gf<+m.ga).length,gf:result.reduce((a,m)=>a+Number(m.gf),0),ga:result.reduce((a,m)=>a+Number(m.ga),0),cs:real.filter(isCleanSheet).length,walk:matches.length-real.length},matchIds:matches.map(m=>m.id),missingFields:!g||!a};
+}
+const defs=[['g','Marcatori'],['a','Assistman'],['n','Presenze'],['c','Clean sheet'],['ga','Gol + assist'],['rate','Gol / partita']];
+const val=(r,k)=>k==='ga'?r.g+r.a:k==='rate'?(r.n?r.g/r.n:0):r[k];
+export function leaders(stats,k){return [...stats.rows].filter(r=>r.n>0&&val(r,k)>0).sort((a,b)=>val(b,k)-val(a,k)||b.n-a.n||a.name.localeCompare(b.name,'it'));}
+export function awardsMarkup(stats){return `<div class="s360-awards">${[...defs.slice(0,4),['maxG','Record gol in una gara'],['maxA','Record assist in una gara']].map(([k,label])=>{const ls=leaders(stats,k),v=ls.length?val(ls[0],k):0;return `<div><small>${label}</small><b>${v||'—'}</b><span>${v?esc(ls.filter(r=>val(r,k)===v).map(r=>r.name).join(', ')):'Nessun dato'}</span></div>`;}).join('')}</div>`;}
+export function statsMarkup(stats,sort='g',expanded=false){
+ const rows=[...stats.rows].sort((a,b)=>val(b,sort)-val(a,sort)||b.n-a.n||a.name.localeCompare(b.name,'it'));
+ return `<section class="panel c351-panel s360-stats"><div class="c351-sort"><b>Statistiche giocatori</b>${select('playerSort',defs.map(([k,n])=>[k,n]),sort,'id="s360-sort" aria-label="Ordina giocatori"')}</div><small>${stats.team.n} gare reali · ${stats.team.walk} a tavolino escluse · dati del gestionale</small>${stats.missingFields?'<div class="notice">Campi Gol o Assist non disponibili: verificare i dati.</div>':''}<table class="s360-table"><thead><tr><th>Giocatore</th><th>PG</th><th>G</th><th>A</th><th>CS</th>${sort==='ga'||sort==='rate'?`<th>${sort==='ga'?'G+A':'G/PG'}</th>`:''}</tr></thead><tbody>${(expanded?rows:rows.slice(0,5)).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.g}</td><td>${r.a}</td><td>${r.c}</td>${sort==='ga'||sort==='rate'?`<td>${sort==='rate'?val(r,sort).toFixed(2):val(r,sort)}</td>`:''}</tr>`).join('')}</tbody></table>${rows.length>5?`<div class="s360-expand">${button(expanded?'Mostra primi 5 ▴':`Tutti i ${rows.length} giocatori ▾`,'s360-players')}</div>`:''}<small>CS = partite senza gol subiti con presenza registrata.</small><details class="s360-fold"><summary>Rendimento e record</summary><div class="s360-teamline">${stats.team.w}V · ${stats.team.d}N · ${stats.team.l}P · ${stats.team.gf} GF / ${stats.team.ga} GS</div>${awardsMarkup(stats)}<small>Premi ex aequo; partite a tavolino escluse.</small></details></section>`;
+}
