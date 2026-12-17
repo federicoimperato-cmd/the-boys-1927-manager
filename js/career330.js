@@ -17,7 +17,7 @@ const resp=r=>['yes','no','maybe'].includes(r?.status);
 const weekday=d=>new Date(d+'T12:00:00Z').getUTCDay();
 const monday=d=>shift(d,-((weekday(d)+6)%7));
 const range=(dates,start,end)=>dates.filter(d=>d>=start&&d<=end);
-export function periodBounds(period='',now=romeDate()) {if(period==='recent')return [shift(now,-29),now];if(/^\d{4}-\d{2}$/.test(period)){const start=period+'-01',a=new Date(start+'T12:00:00Z');a.setUTCMonth(a.getUTCMonth()+1);return [start,[shift(a.toISOString().slice(0,10),-1),now].sort()[0]]}return ['0000-01-01',now];}
+export function periodBounds(period='',now=romeDate()) {if(period&&typeof period==='object'&&validDay(period.start)&&validDay(period.end)&&period.start<=period.end)return [period.start,[period.end,now].sort()[0]];if(period==='recent')return [shift(now,-29),now];if(/^\d{4}-\d{2}$/.test(period)){const start=period+'-01',a=new Date(start+'T12:00:00Z');a.setUTCMonth(a.getUTCMonth()+1);return [start,[shift(a.toISOString().slice(0,10),-1),now].sort()[0]]}return ['0000-01-01',now];}
 export const PROFILE_TASKS=[['photo','Foto del Pro',100],['number','Numero di maglia',25],['profile','Nickname, piattaforma e ruolo',50],['build','Prima build',150],['attributes','Build con attributi compilati',100]];
 export const TITLE_NAMES=['L’Immancabile','Sempre sul pezzo','Il Cecchino','Il Muro','Il Guardiano','Il Maestro','L’Inarrestabile','Il Tattico','Bandiera del club','Il Veterano','La Leggenda'];
 export function profileTasks(p,pro={}){const builds=Array.isArray(pro.builds)?pro.builds:[];return {photo:typeof pro.photo==='string'&&pro.photo.startsWith('data:image/jpeg;base64,'),number:p.number!==null&&p.number!==undefined&&p.number!==''&&Number.isInteger(Number(p.number)),profile:!!(pro.gamertag&&pro.platform&&Object.values(p.roles||{}).some(x=>['natural','adapted'].includes(x))),build:builds.length>0,attributes:builds.some(b=>b&&typeof b==='object'&&Object.values(b.attrs||{}).filter(x=>Number(x)>=1&&Number(x)<=99).length>=15)};}
@@ -61,7 +61,7 @@ export function createCareer(data,now=romeDate()){
   const completedOn=day(pro.careerCompletedAt),completionBonus=complete&&(period===''||inside(completedOn))?30:0;
   const participation=opportunities?clamp((n+training)/opportunities*100):null,response=r.expected?clamp((r.answered-r.missing+r.fullWeeks*.5)/r.expected*100):null;
   const performance=n?clamp(sport/(n*5)*100):null;
-  const exposure=period===''?Math.max(8,Math.ceil(Math.max(0,daysBetween(eligibleStart(p),now)+1)*4/7)):Math.max(4,Math.min(16,Math.ceil(Math.max(0,daysBetween([start,eligibleStart(p)].sort().at(-1),end)+1)*4/7)));
+  const exposure=period===''||typeof period==='object'?Math.max(8,Math.ceil(Math.max(0,daysBetween([start,eligibleStart(p)].sort().at(-1),end)+1)*4/7)):Math.max(4,Math.min(16,Math.ceil(Math.max(0,daysBetween([start,eligibleStart(p)].sort().at(-1),end)+1)*4/7)));
   const interaction=clamp((engagementDays.length*3+study.length*5+rev.length*5+received.length*3+completionBonus)/Math.max(20,exposure*3)*100);
   const parts=[[participation,35],[response,30],[performance,20],[interaction,15]],valid=parts.filter(([v])=>v!==null),hasActivity=n||training||r.expected||engagementDays.length||completionBonus||received.length;
   const hype=hasActivity?Math.round(clamp(valid.reduce((s,[v,w])=>s+v*w,0)/valid.reduce((s,[,w])=>s+w,0)-20*r.absent)):null;
